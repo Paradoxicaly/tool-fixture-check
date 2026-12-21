@@ -25,10 +25,7 @@ def format_report(comparison: Comparison) -> str:
     lines = []
     for regression in comparison.regressions:
         fixture_id = json.dumps(regression.fixture_id)
-        diagnostics = {
-            detail for error in regression.errors for detail in _diagnostics(error)
-        }
-        for pointer, keyword in sorted(diagnostics):
+        for pointer, keyword in _sorted_diagnostics(regression.errors):
             location = json.dumps(pointer) if pointer else "<root>"
             lines.append(f"REGRESSION {fixture_id} at {location} ({keyword})")
     lines.append(
@@ -37,3 +34,26 @@ def format_report(comparison: Comparison) -> str:
         f"{comparison.baseline_invalid} baseline-invalid."
     )
     return "\n".join(lines)
+
+
+def format_json_report(comparison: Comparison) -> str:
+    return json.dumps(
+        {
+            "total": comparison.total,
+            "baseline_invalid": comparison.baseline_invalid,
+            "regressions": [
+                {
+                    "fixture_id": regression.fixture_id,
+                    "diagnostics": [
+                        {"path": path, "keyword": keyword}
+                        for path, keyword in _sorted_diagnostics(regression.errors)
+                    ],
+                }
+                for regression in comparison.regressions
+            ],
+        }
+    )
+
+
+def _sorted_diagnostics(errors: Iterable[ValidationError]) -> list[tuple[str, str]]:
+    return sorted({detail for error in errors for detail in _diagnostics(error)})
