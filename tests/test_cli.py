@@ -1,5 +1,7 @@
+import json
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -7,7 +9,7 @@ EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 
 
 class CliTests(unittest.TestCase):
-    def run_compare(self, after):
+    def run_compare(self, after, *options, fixtures=EXAMPLES / "calls.jsonl"):
         return subprocess.run(
             [
                 sys.executable,
@@ -19,7 +21,8 @@ class CliTests(unittest.TestCase):
                 "--after",
                 str(EXAMPLES / after),
                 "--fixtures",
-                str(EXAMPLES / "calls.jsonl"),
+                str(fixtures),
+                *options,
             ],
             capture_output=True,
             text=True,
@@ -42,3 +45,28 @@ class CliTests(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         self.assertIn("could not read UTF-8 schema", result.stderr)
         self.assertEqual(result.stdout, "")
+
+    def test_json_report_omits_argument_values(self):
+        with tempfile.TemporaryDirectory() as directory:
+            fixtures = Path(directory) / "calls.jsonl"
+            fixtures.write_text(
+                '{"id":"missing-currency","arguments":{"amount":73921}}\n',
+                encoding="utf-8",
+            )
+            result = self.run_compare("after.json", "--format", "json", fixtures=fixtures)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(result.stderr, "")
+        self.assertNotIn("73921", result.stdout)
+        self.assertEqual(
+            json.loads(result.stdout),
+            {
+                "total": 1,
+                "baseline_invalid": 0,
+                "regressions": [
+                    {
+                        "fixture_id": "missing-currency",
+                        "diagnostics": [{"path": "/currency", "keyword": "required"}],
+                    }
+                ],
+            },
+        )

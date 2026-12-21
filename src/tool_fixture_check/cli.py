@@ -5,7 +5,7 @@ from pathlib import Path
 
 from .compare import compare
 from .inputs import InputError, load_fixtures, load_schema
-from .report import format_report
+from .report import format_json_report, format_report
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -18,6 +18,9 @@ def main(argv: list[str] | None = None) -> int:
     compare_command.add_argument("--before", type=Path, required=True, help="baseline schema")
     compare_command.add_argument("--after", type=Path, required=True, help="candidate schema")
     compare_command.add_argument("--fixtures", type=Path, required=True, help="JSONL fixture file")
+    compare_command.add_argument(
+        "--format", choices=("text", "json"), default="text", help="report format"
+    )
     args = parser.parse_args(argv)
 
     try:
@@ -30,5 +33,6 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return 2
 
-    print(format_report(result))
+    formatter = format_json_report if args.format == "json" else format_report
+    print(formatter(result))
     return int(bool(result.regressions))

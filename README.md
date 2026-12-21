@@ -29,6 +29,8 @@ Checked 2 fixture(s). 1 regression(s), 0 baseline-invalid.
 
 Exit status `0` means no regressions, `1` means the candidate rejected at least one previously valid fixture, and `2` means the inputs could not be checked. Calls that already failed the baseline are counted separately. A clean run covers the fixtures you supply.
 
+Add `--format json` to the compare command for CI integrations. The JSON report includes `total`, `baseline_invalid`, and `regressions`. Each regression has a `fixture_id` and diagnostics with a JSON Pointer `path` and a schema `keyword`. The empty pointer identifies the argument object itself. Input errors still go to stderr, and exit statuses stay the same.
+
 Pass the tool's argument schema as a standalone Draft 2020-12 JSON Schema. Inline references such as `#/$defs/amount` work. Runtime validation reads local files and uses an offline reference registry. It makes no model or tool calls. As in JSON Schema's default annotation behavior, `format` does not enforce validation. Output includes fixture IDs, schema keywords, and JSON Pointer paths, so keep sensitive data out of IDs and property names.
 
 ## Check a schema in pull requests
