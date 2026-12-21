@@ -9,7 +9,7 @@ EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 
 
 class CliTests(unittest.TestCase):
-    def run_compare(self, after, *options, fixtures=EXAMPLES / "calls.jsonl"):
+    def run_compare(self, after, *options, before="before.json", fixtures=EXAMPLES / "calls.jsonl"):
         return subprocess.run(
             [
                 sys.executable,
@@ -17,7 +17,7 @@ class CliTests(unittest.TestCase):
                 "tool_fixture_check",
                 "compare",
                 "--before",
-                str(EXAMPLES / "before.json"),
+                str(EXAMPLES / before),
                 "--after",
                 str(EXAMPLES / after),
                 "--fixtures",
@@ -70,3 +70,34 @@ class CliTests(unittest.TestCase):
                 ],
             },
         )
+
+    def test_mcp_schemas_are_selected_by_name_after_reordering(self):
+        result = self.run_compare(
+            "mcp/after.json", "--tool", "quote", "--format", "json", before="mcp/before.json"
+        )
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(result.stderr, "")
+        report = json.loads(result.stdout)
+        self.assertEqual(report["baseline_invalid"], 0)
+        self.assertEqual(
+            report["regressions"],
+            [
+                {
+                    "fixture_id": "quote-default-currency",
+                    "diagnostics": [{"path": "/currency", "keyword": "required"}],
+                }
+            ],
+        )
+
+    def test_mcp_list_without_tool_does_not_silently_pass(self):
+        result = self.run_compare("mcp/after.json", before="mcp/before.json")
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(result.stdout, "")
+        self.assertIn("--tool", result.stderr)
+
+    def test_unchanged_mcp_tool_passes(self):
+        result = self.run_compare(
+            "mcp/after.json", "--tool", "status", before="mcp/before.json"
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("0 regression(s)", result.stdout)

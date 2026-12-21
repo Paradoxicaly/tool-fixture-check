@@ -31,7 +31,21 @@ Exit status `0` means no regressions, `1` means the candidate rejected at least 
 
 Add `--format json` to the compare command for CI integrations. The JSON report includes `total`, `baseline_invalid`, and `regressions`. Each regression has a `fixture_id` and diagnostics with a JSON Pointer `path` and a schema `keyword`. The empty pointer identifies the argument object itself. Input errors still go to stderr, and exit statuses stay the same.
 
-Pass the tool's argument schema as a standalone Draft 2020-12 JSON Schema. Inline references such as `#/$defs/amount` work. Runtime validation reads local files and uses an offline reference registry. It makes no model or tool calls. As in JSON Schema's default annotation behavior, `format` does not enforce validation. Output includes fixture IDs, schema keywords, and JSON Pointer paths, so keep sensitive data out of IDs and property names.
+By default, pass a standalone Draft 2020-12 JSON Schema for each version. Inline references such as `#/$defs/amount` work. Runtime validation reads local files and uses an offline reference registry. It makes no model or tool calls. As in JSON Schema's default annotation behavior, `format` does not enforce validation. Output includes fixture IDs, schema keywords, and JSON Pointer paths, so keep sensitive data out of IDs and property names.
+
+## Compare saved MCP tool lists
+
+Save each server's [`tools/list` result](https://modelcontextprotocol.io/specification/latest/server/tools) as JSON. Pass `--tool` to check one tool's `inputSchema` against its saved arguments. Tool order can change between versions.
+
+```sh
+tool-fixture-check compare \
+  --before examples/mcp/before.json \
+  --after examples/mcp/after.json \
+  --tool quote \
+  --fixtures examples/calls.jsonl
+```
+
+The example exits with status `1` because `quote` now requires `currency`. Each file can contain either a result with a `tools` array or a JSON-RPC 2.0 response containing that result. Combine paginated results into a single `{"tools": [...]}` object first. A missing or duplicate tool name, an unfinished page, or a missing `inputSchema` gives status `2`. Names are case-sensitive.
 
 ## Check a schema in pull requests
 

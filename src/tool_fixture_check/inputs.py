@@ -69,11 +69,48 @@ def load_fixtures(path: Path) -> list[Fixture]:
     return fixtures
 
 
-def load_schema(path: Path) -> Draft202012Validator:
+def _mcp_input_schema(document: Any, tool: str, path: Path) -> dict[str, Any]:
+    if not tool.strip():
+        raise InputError("--tool requires a nonempty name")
+    if isinstance(document, dict) and document.get("jsonrpc") == "2.0":
+        if "error" in document:
+            raise InputError(f"{path}: expected a successful MCP tools/list response")
+        document = document.get("result")
+    if not isinstance(document, dict) or not isinstance(document.get("tools"), list):
+        raise InputError(f"{path}: expected an MCP tools/list result")
+    if document.get("nextCursor") is not None:
+        raise InputError(f"{path}: combine all pages of the paginated tools/list result first")
+
+    matches = [
+        entry
+        for entry in document["tools"]
+        if isinstance(entry, dict) and entry.get("name") == tool
+    ]
+    if not matches:
+        raise InputError(f"{path}: selected tool not found")
+    if len(matches) > 1:
+        raise InputError(f"{path}: duplicate entries for the selected tool")
+    schema = matches[0].get("inputSchema")
+    if not isinstance(schema, dict):
+        raise InputError(f"{path}: expected an inputSchema object for the selected tool")
+    return schema
+
+
+def load_schema(path: Path, *, tool: str | None = None) -> Draft202012Validator:
     try:
         schema = _parse_json(path.read_text(encoding="utf-8"), str(path))
     except (OSError, UnicodeError) as exc:
         raise InputError(f"{path}: could not read UTF-8 schema") from exc
+
+    if tool is not None:
+        schema = _mcp_input_schema(schema, tool, path)
+    elif (
+        isinstance(schema, dict)
+        and (isinstance(schema.get("tools"), list) or schema.get("jsonrpc") == "2.0")
+        and schema.keys().isdisjoint(Draft202012Validator.VALIDATORS)
+    ):
+        # An envelope contains no validation keywords, so it would accept every call.
+        raise InputError(f"{path}: use --tool NAME to select a schema from MCP tools/list")
 
     if isinstance(schema, dict):
         dialect = schema.get("$schema", Draft202012Validator.META_SCHEMA["$id"])

@@ -116,3 +116,49 @@ class InputTests(unittest.TestCase):
         self.path.write_text('{"$ref":"https://example.invalid/schema.json"}', encoding="utf-8")
         with self.assertRaisesRegex(InputError, "candidate schema:"):
             compare(Draft202012Validator(True), load_schema(self.path), [Fixture("item", {})])
+
+    def test_mcp_json_rpc_result_preserves_local_references(self):
+        schema = {
+            "type": "object",
+            "$defs": {"price": {"type": "integer"}},
+            "properties": {"price": {"$ref": "#/$defs/price"}},
+        }
+        result = {"tools": [{"name": "quote", "inputSchema": schema}]}
+        response = {"jsonrpc": "2.0", "id": 1, "result": result}
+        self.path.write_text(json.dumps(response), encoding="utf-8")
+        loaded = load_schema(self.path, tool="quote")
+        self.assertTrue(loaded.is_valid({"price": 12}))
+        self.assertFalse(loaded.is_valid({"price": "12"}))
+
+    def test_mcp_requires_one_unambiguous_schema(self):
+        entry = {"name": "quote", "inputSchema": {"type": "object"}}
+        for document, message in (
+            ({"tools": []}, "not found"),
+            ({"tools": [entry, entry]}, "duplicate"),
+            ({"tools": [entry], "nextCursor": "private-cursor"}, "paginated"),
+            ({"tools": [{"name": "quote"}]}, "inputSchema"),
+            ({"tools": [{"name": "quote", "inputSchema": None}]}, "inputSchema"),
+            ({"tools": [{"name": "quote", "inputSchema": {"required": 1}}]}, "invalid"),
+            ({"jsonrpc": "2.0", "id": 2, "error": {"message": "private-detail"}}, "tools/list"),
+            ({"type": "object"}, "tools/list"),
+        ):
+            with self.subTest(document=document):
+                self.path.write_text(json.dumps(document), encoding="utf-8")
+                with self.assertRaisesRegex(InputError, message) as caught:
+                    load_schema(self.path, tool="quote")
+                self.assertNotIn("private-", str(caught.exception))
+
+    def test_standalone_schema_can_define_a_tools_property(self):
+        schema = {"type": "object", "tools": [], "properties": {"tools": {"type": "array"}}}
+        self.path.write_text(json.dumps(schema), encoding="utf-8")
+        self.assertFalse(load_schema(self.path).is_valid({"tools": "invalid"}))
+
+    def test_tool_selection_is_exact_and_case_sensitive(self):
+        self.path.write_text(
+            '{"tools":[{"name":"Quote","inputSchema":{"type":"object"}}]}',
+            encoding="utf-8",
+        )
+        with self.assertRaisesRegex(InputError, "not found"):
+            load_schema(self.path, tool="quote")
+        with self.assertRaisesRegex(InputError, "nonempty"):
+            load_schema(self.path, tool=" ")
