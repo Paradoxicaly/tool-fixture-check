@@ -64,4 +64,4 @@ jobs:
             --fixtures fixtures/quote.jsonl
 ```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) to add a regression case, a schema export example, or a CI recipe.
+The [FastMCP example](examples/fastmcp/) checks schemas discovered from an actual MCP server in process. See [CONTRIBUTING.md](CONTRIBUTING.md) to add a regression case, a schema export example, or a CI recipe.
