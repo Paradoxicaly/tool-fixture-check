@@ -1,0 +1,105 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from jsonschema import Draft202012Validator
+
+from tool_fixture_check.compare import compare
+from tool_fixture_check.inputs import Fixture, InputError, load_fixtures, load_schema
+from tool_fixture_check.report import format_report
+
+
+class ComparisonTests(unittest.TestCase):
+    def test_existing_invalid_calls_are_counted_separately(self):
+        result = compare(
+            Draft202012Validator({"required": ["amount"]}),
+            Draft202012Validator({"required": ["amount", "currency"]}),
+            [
+                Fixture("already-invalid", {}),
+                Fixture("changed", {"amount": 5}),
+                Fixture("unchanged", {"amount": 5, "currency": "USD"}),
+            ],
+        )
+        self.assertEqual(result.total, 3)
+        self.assertEqual(result.baseline_invalid, 1)
+        self.assertEqual([item.fixture_id for item in result.regressions], ["changed"])
+        self.assertIn('at "/currency" (required)', format_report(result))
+
+    def test_report_escapes_json_pointer_and_omits_argument_values(self):
+        candidate = {
+            "properties": {"a/b~c": {"items": {"enum": ["USD"]}}},
+        }
+        result = compare(
+            Draft202012Validator(True),
+            Draft202012Validator(candidate),
+            [Fixture("nested", {"a/b~c": ["private-value"]})],
+        )
+        report = format_report(result)
+        self.assertIn('at "/a~1b~0c/0" (enum)', report)
+        self.assertNotIn("private-value", report)
+
+    def test_required_fields_are_reported_once_each(self):
+        result = compare(
+            Draft202012Validator(True),
+            Draft202012Validator({"required": ["a", "b"]}),
+            [Fixture("empty", {})],
+        )
+        self.assertEqual(format_report(result).count("(required)"), 2)
+
+    def test_false_schema_is_supported(self):
+        result = compare(
+            Draft202012Validator(True),
+            Draft202012Validator(False),
+            [Fixture("always-invalid", {})],
+        )
+        self.assertIn("at <root> (false schema)", format_report(result))
+
+
+class InputTests(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.path = Path(directory.name) / "input"
+
+    def test_fixture_errors_include_line_numbers(self):
+        bad_fixtures = (
+            ("{", "invalid JSON"),
+            ('{"id":"quote","arguments":{}}', "duplicate fixture id"),
+            ('{"id":"other","arguments":[]}', "expected an arguments object"),
+            ('{"id":"other","arguments":{"amount":NaN}}', "unsupported JSON"),
+            ('{"id":"other","arguments":{"amount":1e999}}', "unsupported JSON"),
+        )
+        for line, message in bad_fixtures:
+            with self.subTest(line=line):
+                self.path.write_text(
+                    '{"id":"quote","arguments":{}}\n' + line + "\n", encoding="utf-8"
+                )
+                with self.assertRaisesRegex(InputError, ":2: " + message):
+                    load_fixtures(self.path)
+
+    def test_empty_fixture_file_is_rejected(self):
+        self.path.write_text("\n", encoding="utf-8")
+        with self.assertRaisesRegex(InputError, "expected at least one fixture"):
+            load_fixtures(self.path)
+
+    def test_invalid_schema_is_rejected(self):
+        self.path.write_text('{"required":true}', encoding="utf-8")
+        with self.assertRaisesRegex(InputError, "invalid Draft 2020-12 schema"):
+            load_schema(self.path)
+
+    def test_inline_reference_resolves(self):
+        self.path.write_text(
+            json.dumps(
+                {"$defs": {"fields": {"required": ["currency"]}}, "$ref": "#/$defs/fields"}
+            ),
+            encoding="utf-8",
+        )
+        loaded = load_schema(self.path)
+        self.assertTrue(loaded.is_valid({"currency": "EUR"}))
+        self.assertFalse(loaded.is_valid({}))
+
+    def test_unregistered_reference_is_an_input_error(self):
+        self.path.write_text('{"$ref":"https://example.invalid/schema.json"}', encoding="utf-8")
+        with self.assertRaisesRegex(InputError, "candidate schema:"):
+            compare(Draft202012Validator(True), load_schema(self.path), [Fixture("item", {})])
