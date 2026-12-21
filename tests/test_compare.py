@@ -26,6 +26,19 @@ class ComparisonTests(unittest.TestCase):
         self.assertEqual([item.fixture_id for item in result.regressions], ["changed"])
         self.assertIn('at "/currency" (required)', format_report(result))
 
+    def test_narrowed_enum_flags_only_removed_value(self):
+        result = compare(
+            Draft202012Validator({"properties": {"currency": {"enum": ["USD", "EUR"]}}}),
+            Draft202012Validator({"properties": {"currency": {"enum": ["USD"]}}}),
+            [
+                Fixture("usd", {"currency": "USD"}),
+                Fixture("eur", {"currency": "EUR"}),
+            ],
+        )
+        self.assertEqual(result.baseline_invalid, 0)
+        self.assertEqual([item.fixture_id for item in result.regressions], ["eur"])
+        self.assertIn('at "/currency" (enum)', format_report(result))
+
     def test_report_escapes_json_pointer_and_omits_argument_values(self):
         candidate = {
             "properties": {"a/b~c": {"items": {"enum": ["USD"]}}},
