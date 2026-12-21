@@ -39,6 +39,23 @@ class ComparisonTests(unittest.TestCase):
         self.assertEqual([item.fixture_id for item in result.regressions], ["eur"])
         self.assertIn('at "/currency" (enum)', format_report(result))
 
+    def test_nested_item_regression_reports_only_rejected_item(self):
+        def order_schema(quantity):
+            item = {"properties": {"quantity": quantity}}
+            return {"properties": {"order": {"properties": {"items": {"items": item}}}}}
+
+        arguments = {"order": {"items": [{"quantity": 2}, {"quantity": 0}]}}
+        result = compare(
+            Draft202012Validator(order_schema({"type": "integer", "minimum": 0})),
+            Draft202012Validator(order_schema({"type": "integer", "minimum": 1})),
+            [Fixture("order", arguments)],
+        )
+        self.assertEqual(result.baseline_invalid, 0)
+        self.assertEqual(
+            format_report(result).splitlines()[:-1],
+            ['REGRESSION "order" at "/order/items/1/quantity" (minimum)'],
+        )
+
     def test_report_escapes_json_pointer_and_omits_argument_values(self):
         candidate = {
             "properties": {"a/b~c": {"items": {"enum": ["USD"]}}},
