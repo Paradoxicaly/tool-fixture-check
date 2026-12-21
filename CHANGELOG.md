@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Select a tool by name from saved MCP `tools/list` results with `compare --tool NAME`. Passing a tool list without a selector now reports an input error.
+- Use `compare --format json` for a machine-readable regression report.
+- Run the FastMCP example in CI to check schemas exported from a live in-process server.
+
 ## 0.1.0
 
 - Compare saved tool-call arguments against baseline and candidate Draft 2020-12 schemas.

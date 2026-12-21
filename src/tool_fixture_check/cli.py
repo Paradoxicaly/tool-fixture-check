@@ -19,14 +19,17 @@ def main(argv: list[str] | None = None) -> int:
     compare_command.add_argument("--after", type=Path, required=True, help="candidate schema")
     compare_command.add_argument("--fixtures", type=Path, required=True, help="JSONL fixture file")
     compare_command.add_argument(
+        "--tool", metavar="NAME", help="select a tool from two saved MCP tools/list results"
+    )
+    compare_command.add_argument(
         "--format", choices=("text", "json"), default="text", help="report format"
     )
     args = parser.parse_args(argv)
 
     try:
         result = compare(
-            load_schema(args.before),
-            load_schema(args.after),
+            load_schema(args.before, tool=args.tool),
+            load_schema(args.after, tool=args.tool),
             load_fixtures(args.fixtures),
         )
     except InputError as exc:

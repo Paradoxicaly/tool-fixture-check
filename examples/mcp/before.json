@@ -1,0 +1,13 @@
+{
+  "tools": [
+    {"name": "status", "inputSchema": {"type": "object"}},
+    {
+      "name": "quote",
+      "inputSchema": {
+        "type": "object",
+        "properties": {"amount": {"type": "number"}, "currency": {"type": "string"}},
+        "required": ["amount"]
+      }
+    }
+  ]
+}
