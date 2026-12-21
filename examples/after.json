@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "amount": {"type": "number", "exclusiveMinimum": 0},
+    "currency": {"type": "string", "enum": ["USD", "EUR"]}
+  },
+  "required": ["amount", "currency"],
+  "additionalProperties": false
+}

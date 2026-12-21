@@ -1,0 +1,2 @@
+{"id":"quote-default-currency","arguments":{"amount":25}}
+{"id":"quote-explicit-currency","arguments":{"amount":25,"currency":"EUR"}}
