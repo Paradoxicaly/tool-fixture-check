@@ -26,6 +26,23 @@ class ComparisonTests(unittest.TestCase):
         self.assertEqual([item.fixture_id for item in result.regressions], ["changed"])
         self.assertIn('at "/currency" (required)', format_report(result))
 
+    def test_requiring_nullable_field_only_breaks_omitted_values(self):
+        before = {"type": "object", "properties": {"note": {"type": ["string", "null"]}}}
+        after = {**before, "required": ["note"]}
+        result = compare(
+            Draft202012Validator(before),
+            Draft202012Validator(after),
+            [
+                Fixture("omitted", {}),
+                Fixture("explicit-null", {"note": None}),
+                Fixture("present", {"note": "hello"}),
+            ],
+        )
+        self.assertEqual(result.total, 3)
+        self.assertEqual(result.baseline_invalid, 0)
+        self.assertEqual([item.fixture_id for item in result.regressions], ["omitted"])
+        self.assertIn('at "/note" (required)', format_report(result))
+
     def test_narrowed_enum_flags_only_removed_value(self):
         result = compare(
             Draft202012Validator({"properties": {"currency": {"enum": ["USD", "EUR"]}}}),
