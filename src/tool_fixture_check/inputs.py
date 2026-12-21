@@ -5,6 +5,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from jsonschema import Draft202012Validator
+from jsonschema.exceptions import SchemaError
+from referencing import Registry
+
 
 class InputError(Exception):
     """An input file cannot be used for a comparison."""
@@ -63,3 +67,23 @@ def load_fixtures(path: Path) -> list[Fixture]:
     if not fixtures:
         raise InputError(f"{path}: expected at least one fixture")
     return fixtures
+
+
+def load_schema(path: Path) -> Draft202012Validator:
+    try:
+        schema = _parse_json(path.read_text(encoding="utf-8"), str(path))
+    except (OSError, UnicodeError) as exc:
+        raise InputError(f"{path}: could not read UTF-8 schema") from exc
+
+    if isinstance(schema, dict):
+        dialect = schema.get("$schema", Draft202012Validator.META_SCHEMA["$id"])
+        if dialect not in (
+            "https://json-schema.org/draft/2020-12/schema",
+            "https://json-schema.org/draft/2020-12/schema#",
+        ):
+            raise InputError(f"{path}: expected a Draft 2020-12 schema")
+    try:
+        Draft202012Validator.check_schema(schema)
+    except (SchemaError, RecursionError) as exc:
+        raise InputError(f"{path}: invalid Draft 2020-12 schema") from exc
+    return Draft202012Validator(schema, registry=Registry())
