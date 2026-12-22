@@ -27,7 +27,7 @@ REGRESSION "quote-default-currency" at "/currency" (required)
 Checked 2 fixture(s). 1 regression(s), 0 baseline-invalid.
 ```
 
-Exit status `0` means no regressions, `1` means the candidate rejected at least one previously valid fixture, and `2` means the inputs could not be checked. Calls that already failed the baseline are counted separately. A clean run covers the fixtures you supply.
+Exit status `0` means no regressions, `1` means the candidate rejected at least one previously valid fixture, and `2` means the inputs could not be checked. Duplicate object keys in schema or fixture JSON are input errors. Calls that already failed the baseline are counted separately. A clean run covers the fixtures you supply.
 
 Add `--format json` to the compare command for CI integrations. The JSON report includes `total`, `baseline_invalid`, and `regressions`. Each regression has a `fixture_id` and diagnostics with a JSON Pointer `path` and a schema `keyword`. The empty pointer identifies the argument object itself. Input errors still go to stderr, and exit statuses stay the same.
 
