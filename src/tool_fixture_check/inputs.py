@@ -31,11 +31,31 @@ def _parse_float(value: str) -> float:
     return number
 
 
+class _DuplicateKey(ValueError):
+    """A JSON object repeated one of its keys."""
+
+
+def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise _DuplicateKey
+        result[key] = value
+    return result
+
+
 def _parse_json(text: str, location: str) -> Any:
     try:
-        return json.loads(text, parse_constant=_reject_constant, parse_float=_parse_float)
+        return json.loads(
+            text,
+            object_pairs_hook=_unique_object,
+            parse_constant=_reject_constant,
+            parse_float=_parse_float,
+        )
     except json.JSONDecodeError as exc:
         raise InputError(f"{location}: invalid JSON at column {exc.colno} ({exc.msg})") from exc
+    except _DuplicateKey as exc:
+        raise InputError(f"{location}: duplicate JSON object key") from exc
     except (ValueError, RecursionError) as exc:
         raise InputError(f"{location}: unsupported JSON number or nesting") from exc
 

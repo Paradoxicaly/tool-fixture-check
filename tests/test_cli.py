@@ -46,6 +46,33 @@ class CliTests(unittest.TestCase):
         self.assertIn("could not read UTF-8 schema", result.stderr)
         self.assertEqual(result.stdout, "")
 
+    def test_duplicate_schema_keyword_is_an_input_error(self):
+        with tempfile.TemporaryDirectory() as directory:
+            candidate = Path(directory) / "after.json"
+            candidate.write_text(
+                '{"type":"object","required":["currency"],"required":[]}',
+                encoding="utf-8",
+            )
+            result = self.run_compare(candidate)
+
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("duplicate JSON object key", result.stderr)
+        self.assertEqual(result.stdout, "")
+
+    def test_duplicate_nested_fixture_key_reports_line_without_values(self):
+        with tempfile.TemporaryDirectory() as directory:
+            fixtures = Path(directory) / "calls.jsonl"
+            fixtures.write_text(
+                '\n{"id":"quote","arguments":{"amount":25,"amount":"example-value"}}\n',
+                encoding="utf-8",
+            )
+            result = self.run_compare("before.json", "--format", "json", fixtures=fixtures)
+
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("calls.jsonl:2: duplicate JSON object key", result.stderr)
+        self.assertNotIn("example-value", result.stderr)
+        self.assertEqual(result.stdout, "")
+
     def test_json_report_omits_argument_values(self):
         with tempfile.TemporaryDirectory() as directory:
             fixtures = Path(directory) / "calls.jsonl"
