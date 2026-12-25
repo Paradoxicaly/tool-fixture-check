@@ -81,3 +81,28 @@ jobs:
 ```
 
 The [FastMCP example](examples/fastmcp/) checks schemas discovered from an actual MCP server in process. See [CONTRIBUTING.md](CONTRIBUTING.md) to add a regression case, a schema export example, or a CI recipe.
+
+## Reading an error at the root
+
+The JSON Pointer `""` identifies the whole arguments object. Text reports
+display it as `<root>`. The pointer `"/"` instead identifies a property whose
+name is the empty string; it does not mean the whole object.
+
+From the repository root, after installing the CLI, try this example. It leaves
+the tracked example files unchanged:
+
+```sh
+candidate=$(mktemp)
+printf 'false\n' > "$candidate"
+tool-fixture-check compare --before examples/before.json --after "$candidate" \
+  --fixtures examples/calls.jsonl
+# Exits 1: two regressions, each at <root> (false schema).
+tool-fixture-check compare --before examples/before.json --after "$candidate" \
+  --fixtures examples/calls.jsonl --format json
+# Exits 1: both diagnostics have {"path": "", "keyword": "false schema"}.
+rm "$candidate"
+```
+
+The text summary is `Checked 2 fixture(s). 2 regression(s), 0 baseline-invalid.`
+Both output formats describe the same two rejected calls; neither includes
+the saved argument values.
