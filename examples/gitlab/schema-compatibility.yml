@@ -1,0 +1,16 @@
+# Adapt schema and fixture paths to your repository.
+tool-schema-compatibility:
+  image: python:3.12-slim
+  variables:
+    GIT_DEPTH: "0"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+  before_script:
+    - apt-get update && apt-get install -y --no-install-recommends git && rm -rf /var/lib/apt/lists/*
+    - python -m pip install 'tool-fixture-check @ git+https://github.com/Paradoxicaly/tool-fixture-check.git@v0.1.0'
+  script:
+    - |
+      test -n "$CI_MERGE_REQUEST_DIFF_BASE_SHA"
+      baseline=$(mktemp)
+      git show "$CI_MERGE_REQUEST_DIFF_BASE_SHA:schemas/quote.json" > "$baseline"
+      tool-fixture-check compare --before "$baseline" --after schemas/quote.json --fixtures fixtures/quote.jsonl
