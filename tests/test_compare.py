@@ -11,6 +11,24 @@ from tool_fixture_check.report import format_report
 
 
 class ComparisonTests(unittest.TestCase):
+    def test_only_mailed_orders_require_an_address(self):
+        candidate = {
+            "type": "object",
+            "if": {"required": ["delivery"], "properties": {"delivery": {"const": "mail"}}},
+            "then": {"required": ["address"]},
+        }
+        result = compare(
+            Draft202012Validator({"type": "object"}),
+            Draft202012Validator(candidate),
+            [Fixture("mail", {"delivery": "mail"}),
+             Fixture("pickup", {"delivery": "pickup"}), Fixture("unspecified", {})],
+        )
+        self.assertEqual(result.total, 3)
+        self.assertEqual(result.baseline_invalid, 0)
+        self.assertEqual([item.fixture_id for item in result.regressions], ["mail"])
+        self.assertEqual(format_report(result).splitlines()[0],
+                         'REGRESSION "mail" at "/address" (required)')
+
     def test_existing_invalid_calls_are_counted_separately(self):
         result = compare(
             Draft202012Validator({"required": ["amount"]}),
