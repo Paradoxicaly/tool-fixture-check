@@ -9,6 +9,18 @@ EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 
 
 class CliTests(unittest.TestCase):
+    def test_baseline_invalid_call_can_become_valid(self):
+        with tempfile.TemporaryDirectory() as directory:
+            candidate = Path(directory) / "candidate.json"
+            fixtures = Path(directory) / "calls.jsonl"
+            candidate.write_text('{"type":"object"}', encoding="utf-8")
+            fixtures.write_text('{"id":"empty","arguments":{}}\n', encoding="utf-8")
+            result = self.run_compare(candidate, "--format", "json", fixtures=fixtures)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stderr, "")
+        self.assertEqual(json.loads(result.stdout), {
+            "total": 1, "baseline_invalid": 1, "regressions": []})
+
     def run_compare(self, after, *options, before="before.json", fixtures=EXAMPLES / "calls.jsonl"):
         return subprocess.run(
             [
