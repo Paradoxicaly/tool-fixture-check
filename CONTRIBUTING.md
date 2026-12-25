@@ -1,6 +1,8 @@
 # Contributing
 
-Pick a `good first issue` or open an issue with the schema change you want to check. For regression cases, share a minimal before schema, after schema, and synthetic fixture. Explain which calls should be accepted in each version.
+Pick an [unassigned first issue](https://github.com/Paradoxicaly/tool-fixture-check/issues?q=is%3Aissue%20is%3Aopen%20no%3Aassignee%20label%3A%22good%20first%20issue%22) or open an issue with the schema change you want to check. For regression cases, share a minimal before schema, after schema, and synthetic fixture. Explain which calls should be accepted in each version.
+
+Before starting, check the issue comments and linked pull requests to see whether someone is already working on it. A short comment describing your approach helps others avoid duplicating the work.
 
 ## Run checks locally
 

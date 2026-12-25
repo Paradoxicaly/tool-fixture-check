@@ -2,6 +2,8 @@
 
 Catch AI tool input regressions by comparing saved calls against the current and proposed JSON Schemas.
 
+**Want to contribute?** [Browse unassigned first issues](https://github.com/Paradoxicaly/tool-fixture-check/issues?q=is%3Aissue%20is%3Aopen%20no%3Aassignee%20label%3A%22good%20first%20issue%22) or [run the tests locally](CONTRIBUTING.md#run-checks-locally). A small Python test with synthetic JSON is a good place to start. You can run the suite offline without an AI account or API key.
+
 ## Fixtures
 
 Create one UTF-8 JSON Lines file per tool. Each nonblank line is an object with a unique, nonempty string `id` and an `arguments` object. Use synthetic examples with IDs suitable for CI logs.
