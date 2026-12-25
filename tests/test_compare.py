@@ -133,6 +133,22 @@ class InputTests(unittest.TestCase):
                              encoding="utf-8")
         self.assertEqual([item.id for item in load_fixtures(self.path)], ["first", "second"])
 
+    def test_schema_dialect_declarations(self):
+        for dialect in (None, "https://json-schema.org/draft/2020-12/schema",
+                        "https://json-schema.org/draft/2020-12/schema#"):
+            with self.subTest(dialect=dialect):
+                schema = {"type": "object"}
+                if dialect is not None:
+                    schema["$schema"] = dialect
+                self.path.write_text(json.dumps(schema), encoding="utf-8")
+                validator = load_schema(self.path)
+                self.assertTrue(validator.is_valid({}))
+                self.assertFalse(validator.is_valid([]))
+        self.path.write_text(json.dumps({"type": "object", "$schema":
+                             "http://json-schema.org/draft-07/schema#"}), encoding="utf-8")
+        with self.assertRaisesRegex(InputError, "Draft 2020-12"):
+            load_schema(self.path)
+
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
