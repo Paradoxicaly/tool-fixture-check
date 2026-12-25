@@ -104,6 +104,17 @@ class ComparisonTests(unittest.TestCase):
 
 
 class InputTests(unittest.TestCase):
+    def test_blank_lines_keep_physical_error_line_numbers(self):
+        first = '{"id":"first","arguments":{}}'
+        self.path.write_text(first + '\n\n   \n{\n', encoding="utf-8")
+        with self.assertRaises(InputError) as caught:
+            load_fixtures(self.path)
+        self.assertIn(str(self.path) + ":4:", str(caught.exception))
+        self.assertIn("invalid JSON", str(caught.exception))
+        self.path.write_text(first + '\n\n   \n{"id":"second","arguments":{}}\n',
+                             encoding="utf-8")
+        self.assertEqual([item.id for item in load_fixtures(self.path)], ["first", "second"])
+
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
