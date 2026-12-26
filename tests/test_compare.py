@@ -29,6 +29,20 @@ class ComparisonTests(unittest.TestCase):
         self.assertEqual(format_report(result).splitlines()[0],
                          'REGRESSION "mail" at "/address" (required)')
 
+    def test_json_diagnostics_ignore_schema_property_order(self):
+        from tool_fixture_check.report import format_json_report
+
+        reports = []
+        properties = {"z": {"minimum": 1}, "a": {"type": "string"}}
+        for order in (properties, dict(reversed(list(properties.items())))):
+            result = compare(Draft202012Validator(True),
+                             Draft202012Validator({"properties": order}),
+                             [Fixture("ordered", {"z": 0, "a": 1})])
+            reports.append(json.loads(format_json_report(result)))
+        self.assertEqual(reports[0], reports[1])
+        self.assertEqual(reports[0]["regressions"], [{"fixture_id": "ordered", "diagnostics": [
+            {"path": "/a", "keyword": "type"}, {"path": "/z", "keyword": "minimum"}]}])
+
     def test_existing_invalid_calls_are_counted_separately(self):
         result = compare(
             Draft202012Validator({"required": ["amount"]}),
